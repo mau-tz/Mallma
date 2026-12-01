@@ -204,6 +204,8 @@ export function quote(input, settings = {}) {
     monthly = (1 + tea) ** (30 / x.basis) - 1,
     daily = (1 + tea) ** (1 / x.basis) - 1,
     moraDaily = (1 + x.moraRate / 100) ** (1 / x.basis) - 1;
+  if (x.moraRate < x.rate)
+    throw Error("La TEA moratoria nunca puede ser menor que la TEA del crédito.");
   if (settings.maxTea != null && tea * 100 > Number(settings.maxTea) + 1e-9)
     throw Error(
       "La tasa ingresada supera el límite de TEA configurado.",
@@ -256,12 +258,18 @@ export function quote(input, settings = {}) {
     if (x.cut !== cyc.cut)
       throw Error("La fecha de corte no corresponde al ciclo de la tienda.");
     const payDay = Number(settings.payDay ?? date(cyc.due).getUTCDate());
-    x.graceEnd = cyc.due;
+    // Elección explícita: con gracia total o sin gracia ("no").
+    x.hasGrace = !["no", "false", false, 0, "0"].includes(x.hasGrace ?? "yes");
     x.paymentFrequency = "monthly";
     x.periods = x.months;
-    x.gracePlan = ["T", ...Array(x.months).fill("S")];
-    graceDays = days(x.purchase, x.graceEnd);
-    const graceRate = (1 + tea) ** (graceDays / x.basis) - 1;
+    // Sin gracia el préstamo inicia tal cual lo acordado (saldo inicial = monto
+    // acordado) y la primera cuota vence un mes después de la compra.
+    x.graceEnd = x.hasGrace ? cyc.due : x.purchase;
+    x.gracePlan = x.hasGrace
+      ? ["T", ...Array(x.months).fill("S")]
+      : Array(x.months).fill("S");
+    graceDays = x.hasGrace ? days(x.purchase, x.graceEnd) : 0;
+    const graceRate = x.hasGrace ? (1 + tea) ** (graceDays / x.basis) - 1 : 0;
     graceInterest = money(x.list * graceRate);
     const financed = money(x.list + graceInterest);
     periodic = monthly;
@@ -270,21 +278,22 @@ export function quote(input, settings = {}) {
         ? financed / x.months
         : (financed * periodic) / (1 - (1 + periodic) ** -x.months),
     );
-    rows.push({
-      n: 0,
-      start: x.purchase,
-      due: x.graceEnd,
-      periodDays: graceDays,
-      grace: "T",
-      tea,
-      periodic: graceRate,
-      opening: x.list,
-      interest: graceInterest,
-      capitalized: graceInterest,
-      principal: 0,
-      amount: 0,
-      balance: financed,
-    });
+    if (x.hasGrace)
+      rows.push({
+        n: 0,
+        start: x.purchase,
+        due: x.graceEnd,
+        periodDays: graceDays,
+        grace: "T",
+        tea,
+        periodic: graceRate,
+        opening: x.list,
+        interest: graceInterest,
+        capitalized: graceInterest,
+        principal: 0,
+        amount: 0,
+        balance: financed,
+      });
     let balance = financed;
     for (let k = 1; k <= x.months; k++) {
       const opening = balance,
@@ -297,8 +306,9 @@ export function quote(input, settings = {}) {
       balance = money(opening - principal);
       rows.push({
         n: k,
-        start: k === 1 ? x.graceEnd : addMonths(x.graceEnd, k - 1, payDay),
-        due: addMonths(x.graceEnd, k, payDay),
+        start:
+          k === 1 ? x.graceEnd : addMonths(x.graceEnd, k - 1, x.hasGrace ? payDay : undefined),
+        due: addMonths(x.graceEnd, k, x.hasGrace ? payDay : undefined),
         periodDays: 30,
         grace: "S",
         tea,
@@ -311,7 +321,7 @@ export function quote(input, settings = {}) {
         balance,
       });
     }
-    x.due = rows[1].due;
+    x.due = rows.find((r) => r.grace === "S").due;
   } else throw Error("Modalidad inválida.");
   const total = money(rows.reduce((s, r) => s + r.amount, 0));
   return {

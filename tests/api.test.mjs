@@ -22,14 +22,14 @@ r=await call("client",{name:"Otro",dni:"45678912",limit:100});T("S09","DNI dupli
 r=await call("product",{name:"Arroz 5kg",kind:"product",cash:120,list:110});T("S10","Precio lista < contado",r.status===400,r.body.error);
 r=await call("product",{name:"Arroz 5kg",kind:"product",cash:24,list:25});T("S11","Alta de producto",r.status===200,"");
 const purchase=addMonths(today(),-2,10); const c=cycle(purchase,28,15);
-r=await call("credit",{version:2,requestId:"q1",clientId:cid,description:"Abarrotes",mode:"account",cash:100,list:100,purchase,cut:c.cut,due:c.due,rate:24,moraRate:12});T("S12","Venta en cuenta corriente",r.status===200,"compra "+purchase+" corte "+c.cut+" pago "+c.due+" total "+r.body.result?.quote?.total);const crid=r.body.result.id;
-r=await call("credit",{version:2,requestId:"q2",clientId:cid,description:"Excede",mode:"account",cash:3000,list:3000,purchase,cut:c.cut,due:c.due,rate:24,moraRate:12});T("S13","Venta que excede la línea",r.status===400,r.body.error);
-r=await call("credit",{version:2,requestId:"q3",clientId:cid,description:"x",mode:"account",cash:100,list:100,purchase,cut:"2020-01-01",due:c.due,rate:24,moraRate:12});T("S14","Fecha de corte manipulada",r.status===400,r.body.error);
+r=await call("credit",{version:2,requestId:"q1",clientId:cid,description:"Abarrotes",mode:"account",cash:100,list:100,purchase,cut:c.cut,due:c.due,rate:24,moraRate:50});T("S12","Venta en cuenta corriente",r.status===200,"compra "+purchase+" corte "+c.cut+" pago "+c.due+" total "+r.body.result?.quote?.total);const crid=r.body.result.id;
+r=await call("credit",{version:2,requestId:"q2",clientId:cid,description:"Excede",mode:"account",cash:3000,list:3000,purchase,cut:c.cut,due:c.due,rate:24,moraRate:50});T("S13","Venta que excede la línea",r.status===400,r.body.error);
+r=await call("credit",{version:2,requestId:"q3",clientId:cid,description:"x",mode:"account",cash:100,list:100,purchase,cut:"2020-01-01",due:c.due,rate:24,moraRate:50});T("S14","Fecha de corte manipulada",r.status===400,r.body.error);
 r=await call("payment",{creditId:crid,id:"p1",date:today(),amount:999999});T("S15","Pago mayor al exigible",r.status===400,r.body.error.slice(0,60));
 r=await call("payment",{creditId:crid,id:"p2",date:today(),amount:50});T("S16","Registro de pago e imputación",r.status===200,JSON.stringify(r.body.result?.allocation));
 r=await call("user",{name:"Lucía",email:"c@test.pe",password:"ClaveCajero2026",role:"cashier"});T("S17","Alta de usuario cajero",r.status===200,"");
 r=await call("login",{email:"c@test.pe",password:"ClaveCajero2026"});const ck2=r.sc.split(";")[0];
-r=await call("settings",{rate:30,moraRate:12,basis:360,cutDay:28,payDay:15},ck2);T("S18","Cajero intenta cambiar configuración",r.status===400||r.status===403,r.body.error);
+r=await call("settings",{rate:30,moraRate:50,basis:360,cutDay:28,payDay:15},ck2);T("S18","Cajero intenta cambiar configuración",r.status===400||r.status===403,r.body.error);
 r=await call("session",{},ck2);T("S19","Cajero no ve bitácora ni usuarios",r.body.db.audit.length===0&&r.body.db.users.length===0,"audit=[] users=[]");
 r=await call("signup",{name:"Beto",store:"Bodega B",email:"b@test.pe",password:"ClaveSegura2026"});const ckB=r.sc.split(";")[0];
 r=await call("payment",{creditId:crid,id:"p3",date:today(),amount:1},ckB);T("S20","Aislamiento entre tiendas (multi-tenant)",r.status===400&&r.body.db===undefined,r.body.error);

@@ -18,6 +18,7 @@ export function experience(h) {
     esc,
     sol,
     pct,
+    pct7,
     fmt,
     icon,
     button,
@@ -71,11 +72,14 @@ export function experience(h) {
     draft.version = 2;
     const c = cycle(draft.purchase, db.settings.cutDay, db.settings.payDay);
     draft.cut = c.cut;
-    draft.graceEnd = c.due;
+    const noGrace = draft.mode === "installments" && draft.hasGrace === "no";
+    draft.graceEnd = noGrace ? draft.purchase : c.due;
     draft.due =
       draft.mode === "account"
         ? c.due
-        : addMonths(c.due, 1, Number(db.settings.payDay));
+        : noGrace
+          ? addMonths(draft.purchase, 1)
+          : addMonths(c.due, 1, Number(db.settings.payDay));
   }
   function makeDraft(clientId) {
     step = 0;
@@ -95,6 +99,7 @@ export function experience(h) {
       due: c.due,
       mode: "account",
       months: 4,
+      hasGrace: "yes",
       type: "TEA",
       rate: Number(s.rate) || 24,
       moraRate: Number(s.moraRate) > 0 ? s.moraRate : DEFAULT_MORA_TEA,
@@ -139,14 +144,23 @@ export function experience(h) {
               "number",
               "Las cuotas vencen el día de pago de cada mes, después de la gracia del ciclo.",
               'required min="1" max="60" step="1"',
+            ) +
+            select(
+              "hasGrace",
+              "¿El crédito tiene periodo de gracia?",
+              [
+                ["yes", "Sí · gracia total hasta la fecha de pago del ciclo"],
+                ["no", "No · el préstamo inicia con el monto acordado"],
+              ],
+              d.hasGrace || "yes",
             )
           : ""
-      }</div><div class="inline-facts"><div><span>Fecha de corte</span><b>${fmt(d.cut)}</b></div><div><span>${d.mode === "account" ? "Fecha de pago" : "Fin de la gracia total"}</span><b>${fmt(d.graceEnd || d.due)}</b></div>${d.mode === "installments" ? `<div><span>Primera cuota</span><b>${fmt(d.due)}</b></div>` : ""}</div><div class="soft-section"><h3>Tasas del crédito</h3><p class="sub">Todas las tasas son efectivas anuales (TEA). La TEA moratoria es obligatoria y viene predeterminada en un valor alto para desincentivar el atraso.</p><div class="form-grid mt">${field("rate", "Tasa efectiva anual TEA (%)", d.rate, "number", "TEA. Valor predeterminado del proyecto: 24 %. Debe ser mayor que cero.", 'required min="0.0001" max="1000" step="0.0001" ' + (user.role === "cashier" ? "readonly" : ""))}${field("moraRate", "TEA moratoria (%)", d.moraRate, "number", "Obligatoria. Predeterminada: " + DEFAULT_MORA_TEA + " %. Se aplica por cada día de atraso.", 'required min="0.0001" max="1000" step="0.0001" ' + (user.role === "cashier" ? "readonly" : ""))}</div></div>`;
+      }</div><div class="inline-facts"><div><span>Fecha de corte</span><b>${fmt(d.cut)}</b></div>${d.mode === "installments" && d.hasGrace === "no" ? "" : `<div><span>${d.mode === "account" ? "Fecha de pago" : "Fin de la gracia total"}</span><b>${fmt(d.graceEnd || d.due)}</b></div>`}${d.mode === "installments" ? `<div><span>Primera cuota</span><b>${fmt(d.due)}</b></div>` : ""}</div><div class="soft-section"><h3>Tasas del crédito</h3><p class="sub">Todas las tasas son efectivas anuales (TEA). La TEA moratoria es obligatoria y viene predeterminada en un valor alto para desincentivar el atraso.</p><div class="form-grid mt">${field("rate", "Tasa efectiva anual TEA (%)", d.rate, "number", "TEA. Valor predeterminado del proyecto: 24 %. Debe ser mayor que cero.", 'required min="0.0001" max="1000" step="0.0001" ' + (user.role === "cashier" ? "readonly" : ""))}${field("moraRate", "TEA moratoria (%)", d.moraRate, "number", "Obligatoria. Nunca puede ser menor que la TEA. Predeterminada: " + DEFAULT_MORA_TEA + " %.", 'required min="' + (Number(d.rate) || 0.0001) + '" max="1000" step="0.0001" ' + (user.role === "cashier" ? "readonly" : ""))}</div></div>`;
     if (step === 2)
       body =
         d.mode === "account"
           ? `<div class="choice-explainer">${icon("calendar")}<h2>Un pago al cierre del ciclo</h2><p>Esta venta vence el <strong>${fmt(d.due)}</strong>. Los intereses se calculan desde la compra hasta ese vencimiento.</p><p class="sub">La gracia por períodos se configura en los créditos en cuotas.</p></div>`
-          : `<div class="choice-explainer">${icon("calendar")}<h2>Gracia total hasta la fecha de pago del ciclo</h2><p>Desde la compra (${fmt(d.purchase)}) hasta el <strong>${fmt(d.graceEnd)}</strong> el cliente no paga; el interés de esos días se capitaliza antes de calcular la cuota.</p><p>Luego paga <strong>${esc(String(d.months))} cuotas mensuales</strong> con el método francés vencido ordinario, la primera el <strong>${fmt(d.due)}</strong>.</p></div>`;
+          : `${d.hasGrace === "no" ? `<div class="choice-explainer">${icon("calendar")}<h2>Sin periodo de gracia</h2><p>El préstamo inicia con el monto acordado (saldo inicial = ${sol(Number(d.list) || 0)}), sin sumarle intereses.</p><p>Paga <strong>${esc(String(d.months))} cuotas mensuales</strong> con el método francés vencido ordinario, la primera el <strong>${fmt(d.due)}</strong>.</p>` : `<div class="choice-explainer">${icon("calendar")}<h2>Gracia total hasta la fecha de pago del ciclo</h2><p>Desde la compra (${fmt(d.purchase)}) hasta el <strong>${fmt(d.graceEnd)}</strong> el cliente no paga; el interés de esos días se capitaliza antes de calcular la cuota.</p><p>Luego paga <strong>${esc(String(d.months))} cuotas mensuales</strong> con el método francés vencido ordinario, la primera el <strong>${fmt(d.due)}</strong>.</p>`}</div>`;
     return (
       header(
         "Nueva venta al crédito",
@@ -199,7 +213,7 @@ export function experience(h) {
   }
   function calculations(q) {
     const french = q.mode === "installments" && q.version === 2 && q.rows[0]?.n === 0;
-    return `<div class="detail-grid">${row(q.mode === "account" ? "Días de compra a pago (m)" : "Días de compra al fin de la gracia (g)", q.purchaseToPay + " días")}${row("Días de gracia total", q.graceDays + " días")}${row("TEA (tasa efectiva anual)", pct(q.tea))}${row(q.mode === "account" ? "Tasa efectiva del período (TEP)" : "Tasa efectiva mensual (TEM)", pct(q.periodic ?? q.monthly))}${row("Tasa diaria efectiva", pct(q.daily))}${row("TEA moratoria", q.moraRate + " %")}${row("Tasa diaria moratoria", pct(q.version === 2 ? q.moraDaily : q.moraRate / 100 / q.basis))}${row("Cuotas", q.mode === "account" ? 1 : q.rows.filter((r) => r.grace === "S").length)}${row("Capital (precio de lista)", sol(q.list))}${row("Intereses capitalizados en gracia", sol(q.graceInterest))}${row("Capital financiado (P = Sg)", sol(q.financed))}${french ? row("Cuota constante (R)", sol(q.regularPayment)) : ""}</div><div class="formula-notes"><h3>Cómo se obtiene el resultado</h3><p><b>Equivalencia de tasas:</b> TEP = (1 + TEA)<sup>d / ${q.basis}</sup> − 1. Todas las tasas son efectivas; d = días del plazo (m en cuenta corriente, g en la gracia y 30 para la TEM).</p>${q.mode === "account" ? "<p><b>Cuenta corriente:</b> interés = capital × TEP de m días; total = capital + interés.</p>" : "<p><b>Gracia total:</b> Sg = S0 × (1 + TEA)<sup>g / " + q.basis + "</sup>; el interés de la gracia se capitaliza.</p><p><b>Método francés vencido ordinario:</b> R = P × TEM / [1 − (1 + TEM)<sup>−n</sup>]; interés = saldo × TEM; amortización = R − interés. La última cuota ajusta los centavos.</p>"}<p><b>Mora:</b> capital vencido × [(1 + TEA moratoria)<sup>d / ${q.basis}</sup> − 1], con d = días de atraso.</p><p><b>TCEA:</b> tasa anual que iguala el precio al contado con el valor actual de todos los pagos, con fechas reales y 365 días. No incluye mora contingente.</p></div>`;
+    return `<div class="detail-grid">${row(q.mode === "account" ? "Días de compra a pago (m)" : "Días de compra al fin de la gracia (g)", q.purchaseToPay + " días")}${row("Días de gracia total", q.graceDays + " días")}${row("TEA (tasa efectiva anual)", pct(q.tea))}${row(q.mode === "account" ? "Tasa efectiva del período (TEP)" : "Tasa efectiva mensual (TEM)", pct(q.periodic ?? q.monthly))}${row("Tasa diaria efectiva", pct(q.daily))}${row("TEA moratoria", q.moraRate + " %")}${row("Tasa diaria moratoria", pct(q.version === 2 ? q.moraDaily : q.moraRate / 100 / q.basis))}${row("Cuotas", q.mode === "account" ? 1 : q.rows.filter((r) => r.grace === "S").length)}${row("Capital (precio de lista)", sol(q.list))}${row("Intereses capitalizados en gracia", sol(q.graceInterest))}${row("Capital financiado (P = Sg)", sol(q.financed))}${french ? row("Cuota constante (R)", sol(q.regularPayment)) : ""}</div><div class="formula-notes"><h3>Cómo se obtiene el resultado</h3><p><b>Equivalencia de tasas:</b> TEP = (1 + TEA)<sup>d / ${q.basis}</sup> − 1. Todas las tasas son efectivas; d = días del plazo (m en cuenta corriente, g en la gracia y 30 para la TEM).</p>${q.mode === "account" ? "<p><b>Cuenta corriente:</b> interés = capital × TEP de m días; total = capital + interés.</p>" : (q.hasGrace === false ? "<p><b>Sin gracia:</b> el saldo inicial es el monto acordado (P = S0); no se capitalizan intereses.</p>" : "<p><b>Gracia total:</b> Sg = S0 × (1 + TEA)<sup>g / " + q.basis + "</sup>; el interés de la gracia se capitaliza.</p>") + "<p><b>Método francés vencido ordinario:</b> R = P × TEM / [1 − (1 + TEM)<sup>−n</sup>]; interés = saldo × TEM; amortización = R − interés. La última cuota ajusta los centavos.</p>"}<p><b>Mora:</b> capital vencido × [(1 + TEA moratoria)<sup>d / ${q.basis}</sup> − 1], con d = días de atraso.</p><p><b>TCEA:</b> tasa anual que iguala el precio al contado con el valor actual de todos los pagos, con fechas reales y 365 días. No incluye mora contingente.</p></div>`;
   }
   function summary() {
     const { currentQuote: q, draft: d } = state();
@@ -212,7 +226,7 @@ export function experience(h) {
         button(icon("print") + "Imprimir", "print", "secondary"),
       ) +
       steps(3) +
-      `<div class="review-hero"><div><div class="eyebrow">MONTO TOTAL A PAGAR</div><strong>${sol(q.total)}</strong><p>Sin mora · ${q.mode === "account" ? "Un pago por corte" : q.rows.length + " períodos en el cronograma"}</p></div><div><span>${q.mode === "account" ? "Pago del ciclo" : "Cuota en períodos sin gracia"}</span><b>${sol(regular)}</b><small>${q.mode === "account" ? fmt(q.due) : "La última cuota puede ajustar centavos."}</small></div><div><span>TCEA</span><b>${pct(q.tcea)}</b><small>Costo anual sobre el precio contado.</small></div></div><div class="review-facts">${row("Capital gastado", sol(q.list))}${row("Interés efectivo total", sol(q.effectiveInterest ?? q.total - q.list))}${row("Interés incluido por gracia", sol(q.graceInterest))}</div>${tabs(
+      `<div class="review-hero"><div><div class="eyebrow">MONTO TOTAL A PAGAR</div><strong>${sol(q.total)}</strong><p>Sin mora · ${q.mode === "account" ? "Un pago por corte" : q.rows.length + " períodos en el cronograma"}</p></div><div><span>${q.mode === "account" ? "Pago del ciclo" : "Cuota en períodos sin gracia"}</span><b>${sol(regular)}</b><small>${q.mode === "account" ? fmt(q.due) : "La última cuota puede ajustar centavos."}</small></div><div><span>TCEA</span><b>${pct7(q.tcea)}</b><small>Costo anual sobre el precio contado.</small></div></div><div class="review-facts">${row("Capital gastado", sol(q.list))}${row("Interés efectivo total", sol(q.effectiveInterest ?? q.total - q.list))}${row("Interés incluido por gracia", sol(q.graceInterest))}</div>${tabs(
         [
           ["schedule", "Cronograma completo"],
           ["conditions", "Condiciones"],
@@ -301,7 +315,7 @@ export function experience(h) {
                   ]),
                   "Aún no se registraron pagos para este crédito.",
                 )
-              : `<div class="panel-body"><div class="inline-facts"><div><span>Total original sin mora</span><b>${sol(q.total)}</b></div><div><span>TCEA</span><b>${pct(q.tcea)}</b></div><div><span>Corte de origen</span><b>${fmt(q.cut)}</b></div></div>${calculations(q)}</div>`,
+              : `<div class="panel-body"><div class="inline-facts"><div><span>Total original sin mora</span><b>${sol(q.total)}</b></div><div><span>TCEA</span><b>${pct7(q.tcea)}</b></div><div><span>Corte de origen</span><b>${fmt(q.cut)}</b></div></div>${calculations(q)}</div>`,
         "",
         debtTab === "schedule" ? btn("Descargar CSV", "csv") : "",
       )}`
@@ -503,7 +517,7 @@ export function experience(h) {
         : db.credits.find((c) => c.id === selected).clientId;
     const print = document.createElement("section");
     print.id = "credit-print";
-    print.innerHTML = `<h1>Mallma · Hoja resumen y cronograma</h1><p>${esc(db.name)} · ${esc(clientName(id))}</p><div class="detail-grid">${row("Precio contado", sol(q.cash))}${row("Capital gastado", sol(q.list))}${row("Intereses efectivos", sol(q.effectiveInterest ?? q.total - q.list))}${row("Monto total a pagar", sol(q.total))}${row("TCEA", pct(q.tcea))}${row(q.version === 2 ? "TEA moratoria" : "Tasa moratoria anual original", q.moraRate + " %")}</div>${schedule(q)}${calculations(q)}`;
+    print.innerHTML = `<h1>Mallma · Hoja resumen y cronograma</h1><p>${esc(db.name)} · ${esc(clientName(id))}</p><div class="detail-grid">${row("Precio contado", sol(q.cash))}${row("Capital gastado", sol(q.list))}${row("Intereses efectivos", sol(q.effectiveInterest ?? q.total - q.list))}${row("Monto total a pagar", sol(q.total))}${row("TCEA", pct7(q.tcea))}${row(q.version === 2 ? "TEA moratoria" : "Tasa moratoria anual original", q.moraRate + " %")}</div>${schedule(q)}${calculations(q)}`;
     document.body.append(print);
     document.body.classList.add("printing-credit");
     const cleanup = () => {

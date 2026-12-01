@@ -31,6 +31,13 @@ const sol = (v) =>
     v == null
       ? "No calculable"
       : (v * 100).toLocaleString("es-PE", { maximumFractionDigits: 4 }) + " %",
+  pct7 = (v) =>
+    v == null
+      ? "No calculable"
+      : (v * 100).toLocaleString("es-PE", {
+          minimumFractionDigits: 7,
+          maximumFractionDigits: 7,
+        }) + " %",
   fmt = (d) => (d ? d.split("-").reverse().join("/") : "—"),
   initials = (n) =>
     n
@@ -906,6 +913,7 @@ const upgraded = experience({
   esc,
   sol,
   pct,
+  pct7,
   fmt,
   icon,
   button,

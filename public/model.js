@@ -89,6 +89,8 @@ export function applyAction(db, user, action, data) {
       throw Error("La tasa efectiva anual (TEA) debe ser mayor que cero.");
     if (!Number.isFinite(Number(input.moraRate)) || Number(input.moraRate) <= 0)
       throw Error("La TEA moratoria es obligatoria y debe ser mayor que cero.");
+    if (Number(input.moraRate) < Number(input.rate))
+      throw Error("La TEA moratoria nunca puede ser menor que la TEA del crédito.");
     if (user.role === "cashier") {
       for (const key of ["rate", "type", "frequency", "moraRate"]) {
         if (String(input[key]) !== String(db.settings[key]))
@@ -141,6 +143,8 @@ export function applyAction(db, user, action, data) {
     const s = { ...db.settings };
     s.rate = number(data.rate, "Tasa efectiva anual (TEA)", 0.000001, 1000);
     s.moraRate = number(data.moraRate, "TEA moratoria", 0.000001, 1000);
+    if (s.moraRate < s.rate)
+      throw Error("La TEA moratoria nunca puede ser menor que la TEA.");
     s.frequency = 12;
     s.basis = number(data.basis, "Base de días", 360, 365);
     if (![360, 365].includes(s.basis))

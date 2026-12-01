@@ -72,3 +72,36 @@ test("F08 · Solo tasas efectivas: una TNA se trata como TEA", () => {
   assert.equal(q.type, "TEA");
   assert.equal(q.tea, 0.24);
 });
+
+test("F09 · La TEA moratoria nunca es menor que la TEA", () => {
+  assert.throws(
+    () => make({ mode: "installments", cash: 100, list: 100, purchase: "2026-10-10", months: 3, rate: 60, moraRate: 50 }),
+    /moratoria/,
+  );
+  assert.doesNotThrow(() => make({ mode: "account", cash: 100, list: 100, purchase: "2026-10-10", rate: 24, moraRate: 24 }));
+});
+
+test("F10 · Sin gracia: el saldo inicial es el monto acordado y no se capitaliza", () => {
+  const q = make({ mode: "installments", hasGrace: "no", cash: 560, list: 600, purchase: "2026-10-10", months: 4, rate: 30, moraRate: 50 });
+  assert.equal(q.hasGrace, false);
+  assert.equal(q.graceInterest, 0);
+  assert.equal(q.financed, 600);
+  assert.equal(q.rows[0].opening, 600);
+  assert.equal(q.rows.length, 4);
+  assert.ok(q.rows.every((r) => r.grace === "S"));
+  assert.equal(q.rows[0].due, "2026-11-10");
+  assert.equal(q.rows.at(-1).balance, 0);
+});
+
+test("F11 · Con gracia (opción por defecto) el saldo acordado se muestra intacto en la fila de gracia", () => {
+  const q = make({ mode: "installments", hasGrace: "yes", cash: 560, list: 600, purchase: "2026-10-10", months: 4, rate: 30, moraRate: 50 });
+  assert.equal(q.hasGrace, true);
+  assert.equal(q.rows[0].opening, 600);
+  assert.equal(q.financed, 615.95);
+});
+
+test("F12 · TCEA con 7 decimales (en porcentaje)", () => {
+  const q = make({ mode: "installments", cash: 560, list: 600, purchase: "2026-10-10", months: 4, rate: 30, moraRate: 50 });
+  const txt = (q.tcea * 100).toLocaleString("es-PE", { minimumFractionDigits: 7, maximumFractionDigits: 7 });
+  assert.match(txt, /^\d+\.\d{7}$/);
+});
