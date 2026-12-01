@@ -45,8 +45,10 @@ const api = makeApi(store),
   };
 const server = http.createServer(async (req, res) => {
   try {
-    const url = new URL(req.url, "http://localhost:" + port);
-    if (url.pathname === "/.netlify/functions/api") {
+const url = new URL(
+  req.url,
+  process.env.RENDER_EXTERNAL_URL || "http://localhost:" + port
+);    if (url.pathname === "/.netlify/functions/api") {
       const chunks = [];
       let length = 0;
       for await (const chunk of req) {
@@ -91,6 +93,6 @@ const server = http.createServer(async (req, res) => {
     res.end("No encontrado");
   }
 });
-server.listen(port, "127.0.0.1", () =>
-  console.log("Mallma disponible en http://localhost:" + port),
+server.listen(port, "0.0.0.0", () =>
+  console.log("Mallma disponible en el puerto " + port),
 );
