@@ -108,7 +108,23 @@ const panel = (title, body, sub = "", action = "") =>
 const stat = (label, value, note, i = "wallet", cls = "") =>
   `<div class="stat ${cls}"><div class="stat-top">${label}${icon(i)}</div><b>${value}</b><small>${note}</small></div>`;
 const field = (name, label, value = "", type = "text", help = "", attrs = "") =>
-  `<div class="field"><label for="${name}">${label}</label><input id="${name}" name="${name}" type="${type}" value="${esc(value)}" ${attrs}>${help ? `<small>${help}</small>` : ""}</div>`;
+  `<div class="field"><label for="${name}">${label}</label>${
+    type === "password"
+      ? `<div class="pass-wrap"><input id="${name}" name="${name}" type="password" value="${esc(value)}" ${attrs}><button type="button" class="pass-toggle" data-toggle-pass="${name}" aria-label="Mostrar contraseña" aria-pressed="false"><svg class="eye-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M17.94 17.94A10.9 10.9 0 0 1 12 19c-7 0-11-7-11-7a19.8 19.8 0 0 1 5.06-5.94M9.9 4.24A10.9 10.9 0 0 1 12 5c7 0 11 7 11 7a19.8 19.8 0 0 1-3.17 4.19M1 1l22 22"/></svg></button></div>`
+      : `<input id="${name}" name="${name}" type="${type}" value="${esc(value)}" ${attrs}>`
+  }${help ? `<small>${help}</small>` : ""}</div>`;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-toggle-pass]");
+  if (!b) return;
+  const input = document.getElementById(b.dataset.togglePass);
+  if (!input) return;
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  b.setAttribute("aria-pressed", String(show));
+  b.setAttribute("aria-label", show ? "Ocultar contraseña" : "Mostrar contraseña");
+  b.querySelector(".eye-on").hidden = show;
+  b.querySelector(".eye-off").hidden = !show;
+});
 const select = (name, label, options, value, help = "", attrs = "") =>
   `<div class="field"><label for="${name}">${label}</label><select id="${name}" name="${name}" ${attrs}>${options.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(value) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>${help ? `<small>${help}</small>` : ""}</div>`;
 const table = (heads, rows, empty = "Todavía no hay registros.") =>

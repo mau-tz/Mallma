@@ -1257,3 +1257,13 @@ td {
     box-shadow: none;
   }
 }
+
+.pass-wrap { position: relative; }
+.pass-wrap input { width: 100%; padding-right: 46px; }
+.pass-toggle {
+  position: absolute; top: 50%; right: 8px; transform: translateY(-50%);
+  display: grid; place-items: center; width: 34px; height: 34px;
+  border: 0; border-radius: 8px; background: transparent; color: #5b6f68; cursor: pointer;
+}
+.pass-toggle:hover, .pass-toggle:focus-visible { background: #eef3f1; color: #1f3d36; outline: none; }
+.pass-toggle svg[hidden] { display: none; }
