@@ -875,11 +875,11 @@ async function action(key, b) {
         ) +
         field(
           "list",
-          "Precio lista a crédito (S/)",
+          "Precio lista a crédito (S/) · opcional",
           "",
           "number",
-          "",
-          'required min="0.01" step="0.01"',
+          "Si lo dejas vacío, se usa el precio contado (el interés ya se cobra con la TEA).",
+          'min="0.01" step="0.01"',
         ),
       (d) => mutate("product", d),
     );

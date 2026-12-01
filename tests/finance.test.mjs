@@ -105,3 +105,11 @@ test("F12 · TCEA con 7 decimales (en porcentaje)", () => {
   const txt = (q.tcea * 100).toLocaleString("es-PE", { minimumFractionDigits: 7, maximumFractionDigits: 7 });
   assert.match(txt, /^\d+\.\d{7}$/);
 });
+
+test("F13 · Precio lista opcional: vacío equivale al precio contado", () => {
+  const a = make({ mode: "installments", cash: 100, list: "", purchase: "2026-10-10", months: 3, rate: 24, moraRate: 50 });
+  const b = make({ mode: "installments", cash: 100, list: 100, purchase: "2026-10-10", months: 3, rate: 24, moraRate: 50 });
+  assert.equal(a.list, 100);
+  assert.equal(a.total, b.total);
+  assert.throws(() => make({ mode: "account", cash: 100, list: 90, purchase: "2026-10-10", rate: 24, moraRate: 50 }));
+});

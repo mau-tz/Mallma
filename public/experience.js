@@ -125,7 +125,7 @@ export function experience(h) {
         d.clientId,
         "",
         "required",
-      )}<div class="field field-action"><label>¿Es un cliente nuevo?</label>${button(icon("plus") + "Registrar cliente", "new-client", "secondary")}</div>${select("productId", "Producto o servicio del catálogo", [["", "Ingresar compra manualmente"], ...db.products.map((p) => [p.id, p.name])], d.productId || "")}${field("purchase", "Fecha de compra", d.purchase, "date", "", 'required max="' + today() + '"')}<div class="span2">${field("description", "¿Qué está comprando?", d.description, "text", "Describe los productos o servicios de esta venta.", 'required maxlength="160" placeholder="Ej.: canasta de abarrotes"')}</div>${field("cash", "Precio al contado (S/)", d.cash, "number", "Importe que pagaría hoy al contado.", 'required min="0.01" step="0.01"')}${field("list", "Precio de lista a crédito (S/)", d.list, "number", "Base a financiar, antes de los intereses de este plan.", 'required min="0.01" step="0.01"')}</div>`;
+      )}<div class="field field-action"><label>¿Es un cliente nuevo?</label>${button(icon("plus") + "Registrar cliente", "new-client", "secondary")}</div>${select("productId", "Producto o servicio del catálogo", [["", "Ingresar compra manualmente"], ...db.products.map((p) => [p.id, p.name])], d.productId || "")}${field("purchase", "Fecha de compra", d.purchase, "date", "", 'required max="' + today() + '"')}<div class="span2">${field("description", "¿Qué está comprando?", d.description, "text", "Describe los productos o servicios de esta venta.", 'required maxlength="160" placeholder="Ej.: canasta de abarrotes"')}</div>${field("cash", "Precio al contado (S/)", d.cash, "number", "Importe que pagaría hoy al contado.", 'required min="0.01" step="0.01"')}${field("list", "Precio de lista a crédito (S/) · opcional", d.list, "number", "Base a financiar. Si lo dejas vacío se usa el precio contado; el interés ya se cobra con la TEA.", 'min="0.01" step="0.01"')}</div>`;
     if (step === 1)
       body = `<div class="form-grid"><div class="span2">${select(
         "mode",
@@ -633,6 +633,7 @@ export function experience(h) {
             if (!db.clients.some((c) => c.id === d.clientId))
               throw Error("Selecciona un cliente.");
             number(d.cash, "Precio contado", 0.01);
+            if (d.list === "" || d.list == null) d.list = d.cash;
             number(d.list, "Precio lista", Number(d.cash));
             if (
               Number(d.list) >

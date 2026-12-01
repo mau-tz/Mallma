@@ -74,7 +74,9 @@ export function costRate(cash, rows, purchase) {
 function legacyQuote(input, settings = {}) {
   const x = { ...input };
   x.cash = money(number(x.cash, "Precio contado", 0.01));
-  x.list = money(number(x.list, "Precio lista", x.cash));
+  x.list = money(
+    number(x.list === "" || x.list == null ? x.cash : x.list, "Precio lista", x.cash),
+  );
   x.rate = number(x.rate, "Tasa efectiva anual (TEA)", 0, 1000);
   x.moraRate = number(x.moraRate, "Tasa moratoria", 0, 1000);
   x.frequency = number(x.frequency ?? 12, "Capitalizaciones", 1, 365);
@@ -188,7 +190,9 @@ export function quote(input, settings = {}) {
   if (Number(input.version) !== 2) return legacyQuote(input, settings);
   const x = { ...input, version: 2, moraMethod: "effective" };
   x.cash = money(number(x.cash, "Precio contado", 0.01));
-  x.list = money(number(x.list, "Precio lista", x.cash));
+  x.list = money(
+    number(x.list === "" || x.list == null ? x.cash : x.list, "Precio lista", x.cash),
+  );
   x.rate = number(x.rate, "Tasa efectiva anual (TEA)", 0, 1000);
   x.moraRate = number(x.moraRate, "TEA moratoria", 0.000001, 1000);
   x.frequency = 12;

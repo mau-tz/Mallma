@@ -73,7 +73,13 @@ export function applyAction(db, user, action, data) {
       name: text(data.name, "Nombre"),
       kind: data.kind === "service" ? "service" : "product",
       cash: money(number(data.cash, "Precio contado", 0.01)),
-      list: money(number(data.list, "Precio lista", 0.01)),
+      list: money(
+        number(
+          data.list === "" || data.list == null ? data.cash : data.list,
+          "Precio lista",
+          0.01,
+        ),
+      ),
     };
     if (p.list < p.cash)
       throw Error("El precio lista debe ser igual o mayor al contado.");
